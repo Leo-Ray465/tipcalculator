@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>LPC Server Rotation</title>
+<title>Specialty Restaurant Server Rotation</title>
 <style>
 /* Visual theme, layout, buttons, cards and mobile responsiveness. */
 :root{--bg:#0f1115;--panel:#171a20;--card:#20242c;--border:#343a46;--text:#f3f1ea;--muted:#a7acb7;--accent:#d2b36b;--accent2:#f0d99f;--danger:#d47b7b}
@@ -32,15 +32,15 @@ button.active,.primary{background:var(--accent);color:#17130b;border-color:var(-
 </style>
 </head>
 <body><main><nav class="site-nav" aria-label="Site navigation"><a href="index.html">Tip Calculator</a><a href="server-rotation.html" class="active">Server Rotation</a></nav>
-<div class="top"><div><div class="eyebrow">LPC</div><h1>Server Rotation</h1></div><div class="status" id="saveState">Automatic file mode · connect a file</div></div>
+<div class="top"><div><div class="eyebrow">Specialty Restaurant</div><h1>Server Rotation</h1></div><div class="status" id="saveState">Automatic file mode · connect a file</div></div>
 <!-- Large date selector controls the entire assignment view. -->
 <section class="panel assignment-date"><label for="datePicker">Assignment date</label><input id="datePicker" type="date"><p id="selectedDay" aria-live="polite"></p><div class="day-status" role="group" aria-label="Restaurant status for selected date"><button id="dayOpen">Open</button><button id="dayClosed">Closed</button></div><p class="small">Applies only to this date. Changes are saved with your rotation data.</p></section>
 
 <section class="panel">
 <div><h2>Servers needed</h2><div class="choices" id="need"></div></div>
 <div class="assignment">
-<div class="row"><div><div class="eyebrow">Recommended role assignment</div><div class="chips" id="recommend"></div></div><button id="overrideBtn">Manager override</button></div>
-<div id="overridePanel" class="hidden"><hr style="border:0;border-top:1px solid var(--border);margin:15px 0"><h2>Actual servers working</h2><p class="small">Select any number of servers; the staffing count updates automatically, up to four. All five may work. Josephine is available for manual assignments only.</p><div class="override-grid" id="overrideChoices"></div></div>
+<div class="row"><div><div class="eyebrow" id="assignmentLabel">Recommended role assignment</div><div class="chips" id="recommend"></div></div><button id="overrideBtn">Manager override</button></div>
+<div id="overridePanel" class="hidden"><hr style="border:0;border-top:1px solid var(--border);margin:15px 0"><h2>Actual servers working</h2><p class="small">Select servers in role order: Host, 2, 3, 4, then Extra if needed. Unchecking a server moves later selections up; selecting again adds them to the end. Josephine is available for manual assignments only.</p><div class="override-grid" id="overrideChoices"></div></div>
 <p class="small">Roles rotate independently of staffing. Host favors the longest time since last assigned; other roles favor variety and shifting down. A fifth server is listed as extra.</p><p class="muted" id="notice"></p>
 <button class="primary" id="confirm">Confirm / rewrite assignment</button><div id="confirmFeedback" class="confirm-feedback hidden" role="status" aria-live="polite"></div>
 </div>
@@ -159,7 +159,7 @@ function assignRoles(workers){
  candidates.sort((a,b)=>{let x=score(a),y=score(b);for(let i=0;i<x.length;i++)if(x[i]!==y[i])return y[i]-x[i];return a.join(',').localeCompare(b.join(','));});
  return candidates[0]||[];
 }
-function showRoles(workers){let roles=assignRoles(workers);return [...roles.map((n,i)=>`${i===0?"Host":i+1}: ${n}`),...workers.filter(n=>!roles.includes(n)).map(n=>`Extra: ${n}`)];}
+function showRoles(workers,manual=false){let roles=manual?workers.slice(0,4):assignRoles(workers);return [...roles.map((n,i)=>`${i===0?"Host":i+1}: ${n}`),...workers.filter(n=>!roles.includes(n)).map(n=>`Extra: ${n}`)];}
  // Check the basic structure of imported JSON; older files may omit timeOff.
 function valid(x){return x&&Array.isArray(x.rotation)&&Array.isArray(x.history)&&names.every(n=>x.rotation.includes(n))&&(!x.timeOff||Array.isArray(x.timeOff))&&(!x.dayStatus||(typeof x.dayStatus==='object'&&!Array.isArray(x.dayStatus)&&Object.values(x.dayStatus).every(v=>v==='open'||v==='closed')))}
  // Serialize all persistent data for export or automatic saving.
@@ -184,11 +184,11 @@ function render(){
  // Five is displayed for manual assignments only; normal rotation has four servers.
  $('#need').innerHTML=''; [1,2,3,4].forEach(x=>{let b=document.createElement('button');b.textContent=x;b.className=x===needed?'active':'';b.disabled=closed(data.testDate)||override||x>names.length;b.onclick=()=>{needed=x;render()};$('#need').append(b)});
  // Display the recommended lineup.
- let rr=$('#recommend');rr.innerHTML='';let recommended=rec();showRoles(override?chosen:recommended).forEach((n,i)=>{let s=document.createElement('span');s.className='chip';s.textContent=n;rr.append(s)});if(!(override?chosen:recommended).length)rr.textContent=closed(data.testDate)?'Restaurant closed':'Nobody available';
+ $('#assignmentLabel').textContent=override?'Manual role assignment':'Recommended role assignment';let rr=$('#recommend');rr.innerHTML='';let recommended=rec();showRoles(override?chosen:recommended,override).forEach((n,i)=>{let s=document.createElement('span');s.className='chip';s.textContent=n;rr.append(s)});if(!(override?chosen:recommended).length)rr.textContent=closed(data.testDate)?'Restaurant closed':override?'Select servers in role order':'Nobody available';
  // Show or hide manager override controls.
  $('#overridePanel').classList.toggle('hidden',!override);$('#overrideBtn').disabled=closed(data.testDate);$('#overrideBtn').textContent=override?'Cancel override':'Manager override';
  // Allow managers to select any actual worker, including Josephine. No staffing cap applies; each checkbox updates the count.
- $('#overrideChoices').innerHTML='';overrideNames.forEach(n=>{let l=document.createElement('label');l.className='check';let i=document.createElement('input');i.type='checkbox';i.disabled=!overrideAvailable(n);i.checked=chosen.includes(n);i.onchange=()=>{if(i.checked&&!chosen.includes(n))chosen.push(n);else if(!i.checked)chosen=chosen.filter(x=>x!==n);render()};l.append(i,document.createTextNode(n+(n==='Josephine'?' (override only)':off(n,data.testDate)?' (requested off)':'')));$('#overrideChoices').append(l)});
+ $('#overrideChoices').innerHTML='';overrideNames.forEach(n=>{let l=document.createElement('label');l.className='check';let i=document.createElement('input');i.type='checkbox';i.disabled=!overrideAvailable(n);i.checked=chosen.includes(n);i.onchange=()=>{if(i.checked&&!chosen.includes(n))chosen.push(n);else if(!i.checked)chosen=chosen.filter(x=>x!==n);render()};let pos=chosen.indexOf(n);l.append(i,document.createTextNode((pos<0?'':(pos===0?'Host':pos<4?String(pos+1):'Extra')+': ')+n+(n==='Josephine'?' (override only)':off(n,data.testDate)?' (requested off)':'')));$('#overrideChoices').append(l)});
  // Validate the lineup before enabling confirmation.
  let actual=override?chosen:recommended,ok=!closed(data.testDate)&&actual.length>0&&(override||actual.length===needed)&&actual.every(override?overrideAvailable:available);$('#confirm').disabled=!ok;$('#notice').textContent=closed(data.testDate)?'Restaurant closed on this date.':override?(ok?`${chosen.length} servers selected. This date will be saved.`:'Select at least one server.'):(ok?'Assignment ready for this date.':'Not enough available servers.');
  // Display the calculated priority order.
@@ -206,9 +206,9 @@ $('#datePicker').onchange=()=>{if($('#datePicker').value){data.testDate=$('#date
  // Toggle manager override, initially selecting the recommendation.
 $('#dayOpen').onclick=()=>setDayStatus(false);
 $('#dayClosed').onclick=()=>setDayStatus(true);
-$('#overrideBtn').onclick=()=>{if(override){override=false;needed=previousNeeded;chosen=[]}else{previousNeeded=needed;chosen=[...(data.history.find(h=>h.date===data.testDate)?.worked||rec())].filter(overrideAvailable);override=true}render()};
+$('#overrideBtn').onclick=()=>{if(override){override=false;needed=previousNeeded;chosen=[]}else{previousNeeded=needed;chosen=[];override=true}render()};
  // Save or replace the selected date’s assignment, preserving one record per date.
-$('#confirm').onclick=async()=>{let worked=override?[...chosen]:rec();if(closed(data.testDate)||!worked.length||(!override&&worked.length!==needed)||!worked.every(override?overrideAvailable:available))return;let roles=assignRoles(worked);let old=ranking();data.history=data.history.filter(h=>h.date!==data.testDate);data.history.push({date:data.testDate,needed,worked,roles,unavailable:names.filter(n=>!available(n)),protected:[],override,previousRotation:old,nextRotation:old});data.history.sort((a,b)=>a.date.localeCompare(b.date));data.rotation=ranking();let confirmedDate=data.testDate;resetDay();let result=await autosave();render();if(data.testDate===confirmedDate){let f=$('#confirmFeedback');f.textContent='✓ Assignment confirmed for '+fmt(confirmedDate)+'. '+(result==='saved'?'Saved to JSON file.':result==='failed'?'Automatic save failed — export your data to keep this assignment.':'Recorded in this session — export or save your JSON file to keep it.');f.classList.toggle('warning',result==='failed');f.classList.remove('hidden')}};
+$('#confirm').onclick=async()=>{let worked=override?[...chosen]:rec();if(closed(data.testDate)||!worked.length||(!override&&worked.length!==needed)||!worked.every(override?overrideAvailable:available))return;let roles=override?worked.slice(0,4):assignRoles(worked);let old=ranking();data.history=data.history.filter(h=>h.date!==data.testDate);data.history.push({date:data.testDate,needed,worked,roles,unavailable:names.filter(n=>!available(n)),protected:[],override,previousRotation:old,nextRotation:old});data.history.sort((a,b)=>a.date.localeCompare(b.date));data.rotation=ranking();let confirmedDate=data.testDate;resetDay();let result=await autosave();render();if(data.testDate===confirmedDate){let f=$('#confirmFeedback');f.textContent='✓ Assignment confirmed for '+fmt(confirmedDate)+'. '+(result==='saved'?'Saved to JSON file.':result==='failed'?'Automatic save failed — export your data to keep this assignment.':'Recorded in this session — export or save your JSON file to keep it.');f.classList.toggle('warning',result==='failed');f.classList.remove('hidden')}};
  // Delete a specific dated shift, with confirmation and storage feedback.
 async function deleteShift(date){if(!data.history.some(h=>h.date===date)||!confirm('Delete the shift for '+fmt(date)+'? This removes its staffing and role history.'))return;data.history=data.history.filter(h=>h.date!==date);if(data.testDate===date)resetDay();data.rotation=ranking();let result=await autosave();render();let f=$('#historyFeedback');f.textContent='Shift deleted for '+fmt(date)+'. '+(result==='saved'?'Saved to JSON file.':result==='failed'?'Automatic save failed — export your data to keep this change.':'Export or save your JSON file to keep this change.');f.classList.toggle('danger',result==='failed');}
 // Retain the quick undo shortcut.
