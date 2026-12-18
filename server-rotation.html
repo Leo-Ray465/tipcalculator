@@ -42,7 +42,7 @@ html{scroll-behavior:smooth}.help-link{display:inline-block;margin-top:8px;paddi
 <div class="assignment">
 <div class="row"><div><div class="eyebrow" id="assignmentLabel">Recommended role assignment</div><div class="chips" id="recommend"></div></div><button id="overrideBtn">Manager override</button></div>
 <div id="overridePanel" class="hidden"><hr style="border:0;border-top:1px solid var(--border);margin:15px 0"><h2>Actual servers working</h2><p class="small">Select servers in role order: Host, 2, 3, 4, then Extra if needed. Unchecking a server moves later selections up; selecting again adds them to the end. Josephine is available for manual assignments only.</p><div class="override-grid" id="overrideChoices"></div></div>
-<p class="small">Roles rotate independently of staffing. Host favors the longest time since last assigned; other roles favor variety and shifting down. A fifth server is listed as extra.</p><p class="muted" id="notice"></p>
+<p class="small">Roles rotate independently of staffing. Host rotation comes first on every shift, including one- and two-server shifts. With three or more servers, avoid repeating positions when possible, ignoring smaller shifts for non-Host position history. A fifth server is listed as extra.</p><p class="muted" id="notice"></p>
 <button class="primary" id="confirm">Confirm / rewrite assignment</button><div id="confirmFeedback" class="confirm-feedback hidden" role="status" aria-live="polite"></div>
 </div>
 </section>
@@ -168,12 +168,14 @@ function assignRoles(workers){
  const prior=data.history.filter(h=>h.date<data.testDate&&!closed(h.date)&&Array.isArray(h.roles)).sort((a,b)=>b.date.localeCompare(a.date));
  const saved=data.history.find(h=>h.date===data.testDate);
  if(saved?.roles && saved.worked.length===workers.length && workers.every(n=>saved.worked.includes(n)))return saved.roles.slice();
- const last=prior[0]?.roles||[];
+ const enforceVariety=workers.length>=3;
+ const roleHistory=enforceVariety?prior.filter(h=>h.worked.length>=3):prior;
+ const last=roleHistory[0]?.roles||[];
  const slots=Math.min(4,workers.length);
  function permutations(a,k){if(!k)return [[]];return a.flatMap((n,i)=>permutations(a.filter((_,j)=>j!==i),k-1).map(p=>[n,...p]));}
- function age(n,r){let i=prior.findIndex(h=>h.roles[r]===n);return i<0?prior.length+1:i;}
+ function age(n,r){const history=r===0?prior:roleHistory;let i=history.findIndex(h=>h.roles[r]===n);return i<0?history.length+1:i;}
  function score(a){
-  let repeat=a.reduce((v,n,r)=>v+(prior.find(h=>h.worked.includes(n))?.roles[r]===n?1:0),0);
+  let repeat=enforceVariety?a.reduce((v,n,r)=>v+(roleHistory.find(h=>h.roles.includes(n))?.roles[r]===n?1:0),0):0;
   let cyclic=a.reduce((v,n,r)=>v+(last[(r+3)%4]===n?1:0),0);
   return [age(a[0],0),-repeat,cyclic,a.reduce((v,n,r)=>v+age(n,r),0)];
  }
